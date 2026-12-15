@@ -1,0 +1,27 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Lead {
+  id            Int      @id @default(autoincrement())
+  businessName  String   @map("business_name")
+  category      String?
+  city          String?
+  area          String?
+  phone         String?
+  address       String?
+  rating        Float?
+  reviewsCount  Int      @default(0) @map("reviews_count")
+  website       String?
+  googleMapsUrl String   @unique @map("google_maps_url")
+  scrapedAt     DateTime @default(now()) @map("scraped_at")
+
+  @@index([city, category])
+  @@index([scrapedAt(sort: Desc)])
+  @@map("leads")
+}

@@ -1,0 +1,157 @@
+{
+  "name": "100% Free Local Google Maps Lead Scraper (HTTP)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Free Google Maps Lead Scraper",
+        "formDescription": "Scrapes Google Maps directly via local Playwright server (zero API keys).",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "city",
+              "placeholder": "e.g., Coimbatore, Chennai",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "category",
+              "placeholder": "e.g., clinic, saloon, restaurant",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "localities",
+              "placeholder": "Optional comma-separated areas (e.g., RS Puram, Peelamedu, Gandhipuram)"
+            },
+            {
+              "fieldLabel": "target_leads",
+              "fieldType": "number",
+              "placeholder": "50",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "only_without_website",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Yes - No Website Only"
+                  },
+                  {
+                    "option": "No - Include All Leads"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b3140910-f8e1-4d75-ae4d-2f965a4be0c6",
+      "name": "Lead Scraper Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -368,
+        0
+      ],
+      "webhookId": "100c8896-47fc-4306-b9be-8ca5ca47e32a"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3333/scrape",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"city\": \"{{ $json.city }}\",\n  \"category\": \"{{ $json.category }}\",\n  \"localities\": \"{{ $json.localities || '' }}\",\n  \"target_leads\": {{ $json.target_leads }},\n  \"only_without_website\": {{ ($json.only_without_website || 'Yes').startsWith('Yes') }}\n}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "8f3283c5-1d8e-4066-b3bf-9bb465404e65",
+      "name": "Call Local Playwright Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = $input.first().json.leads || [];\nreturn leads.map(lead => ({ json: lead }));"
+      },
+      "id": "de853daf-d088-430f-90b9-6b8845b8fc68",
+      "name": "Unpack Scraped Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "={{ $('Lead Scraper Form').first().json.category.toLowerCase().replace(/[^a-z0-9]+/g, '_') }}_{{ $('Lead Scraper Form').first().json.city.toLowerCase().replace(/[^a-z0-9]+/g, '_') }}_{{ $input.all().length }}leads_{{ $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd_HH-mm-ss') }}.csv"
+        }
+      },
+      "id": "6c39dc73-b925-457d-8ad5-c1da06d2dfa6",
+      "name": "Export Dynamic CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        368,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Lead Scraper Form": {
+      "main": [
+        [
+          {
+            "node": "Call Local Playwright Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Local Playwright Scraper": {
+      "main": [
+        [
+          {
+            "node": "Unpack Scraped Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unpack Scraped Leads": {
+      "main": [
+        [
+          {
+            "node": "Export Dynamic CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "8288fc61-ef49-4499-a9ab-6ce0242c39be",
+  "meta": {
+    "instanceId": "4fdd93da7517dc3cd769412c0b187629c311695c68257e81bf0b23c9369678a3"
+  },
+  "nodeGroups": [],
+  "id": "QDklorcGtEcIz4mA",
+  "tags": []
+}

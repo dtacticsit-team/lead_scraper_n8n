@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: leads-postgres
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - TZ=${TZ}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lead-net
+
+  playwright-scraper:
+    build: ./scraper
+    container_name: playwright-scraper
+    restart: unless-stopped
+    shm_size: "1gb"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    networks:
+      - lead-net
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n-lead-scraper
+    restart: unless-stopped
+    depends_on:
+      playwright-scraper:
+        condition: service_started
+    ports:
+      - "5678:5678"
+    environment:
+      # <-- n8n keeps only its own config here (no DATABASE_URL needed)
+      - N8N_HOST=${VPS_HOST}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://${VPS_HOST}:5678/
+      - N8N_SECURE_COOKIE=false
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
+      - TZ=${TZ}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/backup/workflows
+    networks:
+      - lead-net
+
+volumes:
+  n8n_data:
+  postgres_data:
+
+networks:
+  lead-net:
+    driver: bridge
