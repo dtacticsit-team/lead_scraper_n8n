@@ -133,10 +133,16 @@ async function scrapeGoogleMaps({
               ? reviewsEl.textContent.replace(/[^\d]/g, "")
               : "0";
 
+            const mailtoEl = document.querySelector('a[href^="mailto:"]');
+            const mapEmail = mailtoEl
+              ? mailtoEl.getAttribute("href").replace(/^mailto:/i, "").split("?")[0].trim()
+              : "";
+
             return {
               businessName,
               website,
               phone,
+              email: mapEmail,
               address,
               rating,
               reviewsCount,
@@ -146,12 +152,18 @@ async function scrapeGoogleMaps({
           if (!details.businessName) continue;
           if (onlyWithoutWebsite && details.website) continue;
 
+          let email = details.email || "";
+          if (!email && details.website) {
+            email = await extractEmailFromWebsite(details.website);
+          }
+
           collected.push({
             business_name: details.businessName,
             category,
             city,
             area: area || "All",
             phone: details.phone || "N/A",
+            email: email || "",
             address: details.address || "N/A",
             rating: details.rating || "",
             reviews_count: details.reviewsCount || "0",
@@ -168,6 +180,26 @@ async function scrapeGoogleMaps({
   }
 
   return collected;
+}
+
+async function extractEmailFromWebsite(url) {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+    if (!res.ok) return "";
+    const html = await res.text();
+    const mailtoMatch = html.match(/mailto:([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i);
+    if (mailtoMatch) return mailtoMatch[1].toLowerCase();
+
+    const matches = html.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+    const ignored = /\.(png|jpe?g|gif|svg|webp|css|js)$|@(example\.com|sentry\.io|wixpress\.com)/i;
+    const valid = matches.find((m) => !ignored.test(m));
+    return valid ? valid.toLowerCase() : "";
+  } catch {
+    return "";
+  }
 }
 
 module.exports = { scrapeGoogleMaps };
