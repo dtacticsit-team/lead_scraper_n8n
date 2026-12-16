@@ -29,7 +29,7 @@ It provides a browser-based form where anyone can enter a **city**, **business c
 ```
 
 1. **Lead Scraper Form (n8n Form Trigger):** Collects user search parameters in the browser.
-2. **Playwright Scraper Service (`server.js` + `gmaps-scraper.js`):** Launches headless Chromium, searches Google Maps per locality, scrolls the feed, extracts business details (`business_name`, `category`, `phone`, `address`, `rating`, `reviews_count`, `website`, `google_maps_url`), and filters out businesses that already have a website.
+2. **Playwright Scraper Service (`server.js` + `gmaps-scraper.js`):** Launches headless Chromium, searches Google Maps per locality, scrolls the feed, extracts business details (`business_name`, `category`, `phone`, `email`, `address`, `rating`, `reviews_count`, `website`, `google_maps_url`), and filters out businesses that already have a website. When `only_without_website` is disabled and a website is present, it also checks the website for a contact email.
 3. **Unpack & Export (`Code` + `Convert to File`):** Converts the JSON response into a downloadable `.csv` file.
 
 ---
@@ -39,14 +39,17 @@ It provides a browser-based form where anyone can enter a **city**, **business c
 ```text
 lead-scraper-stack/
 ├── README.md                 # Project documentation
+├── .gitignore                # Git ignore rules (.env, node_modules, logs)
 ├── deploy.sh                 # Single-command VPS setup & workflow import script
-├── docker-compose.yml        # Orchestrates n8n and playwright-scraper containers
-├── .env                      # Environment variables (VPS IP, encryption key, timezone)
+├── docker-compose.yml        # Orchestrates n8n, PostgreSQL, and playwright-scraper containers
+├── .env                      # Environment variables (VPS IP, encryption key, timezone, DB)
 ├── scraper/
 │   ├── Dockerfile            # Builds Node + Playwright Chromium container
-│   ├── package.json          # Express & Playwright dependencies
+│   ├── package.json          # Express, Prisma & Playwright dependencies
+│   ├── prisma/
+│   │   └── schema.prisma     # PostgreSQL Lead model schema
 │   ├── gmaps-scraper.js      # Core Playwright Google Maps scraping logic (CLI + module)
-│   └── server.js             # Express HTTP wrapper exposing POST /scrape
+│   └── server.js             # Express HTTP wrapper exposing POST /scrape & Prisma upsert
 └── workflows/
     └── workflow.json         # Exported n8n workflow ready for auto-import
 ```
@@ -79,6 +82,10 @@ VPS_HOST=YOUR_VPS_PUBLIC_IP
 N8N_ENCRYPTION_KEY=replace_with_a_random_32_character_secret
 GENERIC_TIMEZONE=Asia/Kolkata
 TZ=Asia/Kolkata
+
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=replace_with_a_strong_password
+POSTGRES_DB=n8n
 ```
 
 To generate a random 32-character `N8N_ENCRYPTION_KEY`:
@@ -175,6 +182,7 @@ Open `http://localhost:5678`, import `workflows/workflow.json`, set the HTTP Req
 | `city`            | Searched city                                                            |
 | `area`            | Matching locality or city                                                |
 | `phone`           | Listed phone number                                                      |
+| `email`           | Extracted email from Google Maps or business website (when available)    |
 | `address`         | Full street address                                                      |
 | `rating`          | Google Maps star rating                                                  |
 | `reviews_count`   | Total number of customer reviews                                         |
